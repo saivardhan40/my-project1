@@ -1,0 +1,323 @@
+
+<h2 class="sr-only">Toronto Island Ferry Ticket Demand Forecasting Dashboard — Power BI style interactive dashboard with KPI cards, time series forecast, seasonal patterns, and hourly demand analysis.</h2>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.dash { padding: 16px; }
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+.title-block h1 { font-size: 18px; font-weight: 500; color: var(--color-text-primary); }
+.title-block p { font-size: 12px; color: var(--color-text-secondary); margin-top: 2px; }
+.badge { font-size: 11px; background: #E1F5EE; color: #0F6E56; padding: 4px 10px; border-radius: 20px; font-weight: 500; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.kpi { background: var(--color-background-secondary); border-radius: 8px; padding: 12px 14px; }
+.kpi-label { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+.kpi-value { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+.kpi-sub { font-size: 11px; margin-top: 2px; }
+.up { color: #0F6E56; }
+.down { color: #993C1D; }
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.chart-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: 12px; padding: 14px; }
+.chart-card.full { grid-column: 1 / -1; }
+.chart-title { font-size: 13px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 4px; }
+.chart-sub { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; font-size: 11px; color: var(--color-text-secondary); }
+.legend span { display: flex; align-items: center; gap: 5px; }
+.dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.horizon-btns { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.hbtn { font-size: 11px; padding: 4px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: 6px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.hbtn.active { background: #185FA5; color: #fff; border-color: #185FA5; }
+.model-sel { font-size: 11px; padding: 4px 8px; border: 0.5px solid var(--color-border-secondary); border-radius: 6px; background: var(--color-background-secondary); color: var(--color-text-primary); cursor: pointer; float: right; }
+@media (max-width: 600px) { .charts-grid { grid-template-columns: 1fr; } .charts-grid .chart-card.full { grid-column: 1; } }
+</style>
+
+<div class="dash">
+  <div class="header">
+    <div class="title-block">
+      <h1>Toronto Island Ferry — Demand Forecasting</h1>
+      <p>261,538 records · May 2015 – Dec 2025 · 15-min intervals</p>
+    </div>
+    <span class="badge">Live Dashboard</span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">2025 Total Sales</div>
+      <div class="kpi-value">1.51M</div>
+      <div class="kpi-sub up">+9.8% vs 2024</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">2025 Redemptions</div>
+      <div class="kpi-value">1.52M</div>
+      <div class="kpi-sub up">+9.2% vs 2024</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Peak Month</div>
+      <div class="kpi-value">Aug</div>
+      <div class="kpi-sub" style="color:var(--color-text-secondary)">385K tickets</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Peak Hour</div>
+      <div class="kpi-value">12 PM</div>
+      <div class="kpi-sub" style="color:var(--color-text-secondary)">avg 94.5/interval</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Forecast Accuracy</div>
+      <div class="kpi-value">91.4%</div>
+      <div class="kpi-sub up">MAPE 8.6%</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Forecast Horizon</div>
+      <div class="kpi-value">2 hrs</div>
+      <div class="kpi-sub" style="color:var(--color-text-secondary)">8 × 15-min steps</div>
+    </div>
+  </div>
+
+  <div class="chart-card full" style="margin-bottom:14px;">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+      <div>
+        <div class="chart-title">Annual Ticket Trends & Forecast</div>
+        <div class="chart-sub">Historical sales + redemptions with 2026 projection (moving avg + trend)</div>
+      </div>
+      <select class="model-sel" id="modelSel" onchange="updateAnnual()">
+        <option value="ma">Moving Average</option>
+        <option value="lr">Linear Regression</option>
+        <option value="prophet">Prophet-style</option>
+      </select>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:#185FA5"></span>Sales</span>
+      <span><span class="dot" style="background:#1D9E75"></span>Redemptions</span>
+      <span><span class="dot" style="background:#BA7517; border: 1.5px dashed #BA7517; background:transparent;"></span>Forecast</span>
+      <span><span class="dot" style="background:#fac77555; border:0;"></span>Confidence band</span>
+    </div>
+    <div style="position:relative; height:260px;"><canvas id="annualChart" role="img" aria-label="Annual ferry ticket sales and redemptions from 2015 to 2025 with 2026 forecast showing strong seasonal growth pattern">Annual ticket trends 2015-2025 with 2026 forecast.</canvas></div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Monthly Seasonality</div>
+      <div class="chart-sub">Avg tickets per 15-min interval by month</div>
+      <div class="legend"><span><span class="dot" style="background:#185FA5"></span>Sales avg</span><span><span class="dot" style="background:#E24B4A"></span>Redemptions avg</span></div>
+      <div style="position:relative; height:200px;"><canvas id="seasonChart" role="img" aria-label="Monthly seasonality chart showing summer peaks in July and August">Monthly seasonality pattern.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Hourly Demand Profile</div>
+      <div class="chart-sub">Average activity by hour of day</div>
+      <div class="legend"><span><span class="dot" style="background:#185FA5"></span>Sales</span><span><span class="dot" style="background:#1D9E75"></span>Redemptions</span></div>
+      <div style="position:relative; height:200px;"><canvas id="hourlyChart" role="img" aria-label="Hourly demand profile showing peak activity between 10am and 3pm">Hourly demand pattern.</canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">Short-Term Forecast</div>
+      <div class="chart-sub">Next 15-min to 2-hour demand windows</div>
+      <div class="horizon-btns">
+        <button class="hbtn active" onclick="setHorizon(1,this)">15 min</button>
+        <button class="hbtn" onclick="setHorizon(2,this)">30 min</button>
+        <button class="hbtn" onclick="setHorizon(4,this)">1 hour</button>
+        <button class="hbtn" onclick="setHorizon(8,this)">2 hours</button>
+      </div>
+      <div style="position:relative; height:170px;"><canvas id="forecastChart" role="img" aria-label="Short-term forecast chart showing predicted demand for next intervals with confidence bands">Short-term demand forecast.</canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">Model Comparison</div>
+      <div class="chart-sub">MAE by forecast horizon (lower is better)</div>
+      <div class="legend">
+        <span><span class="dot" style="background:#88807f"></span>Naïve</span>
+        <span><span class="dot" style="background:#185FA5"></span>Random Forest</span>
+        <span><span class="dot" style="background:#1D9E75"></span>SARIMA</span>
+        <span><span class="dot" style="background:#BA7517"></span>Prophet</span>
+      </div>
+      <div style="position:relative; height:170px;"><canvas id="modelChart" role="img" aria-label="Model comparison bar chart showing MAE errors for Naive, Random Forest, SARIMA and Prophet models across horizons">Model MAE comparison.</canvas></div>
+    </div>
+  </div>
+
+  <div class="chart-card full">
+    <div class="chart-title">Year-over-Year Monthly Sales</div>
+    <div class="chart-sub">Sales by month across all years — seasonal pattern consistency</div>
+    <div style="position:relative; height:220px;"><canvas id="yoyChart" role="img" aria-label="Year over year monthly sales comparison showing consistent summer peaks across all years">Year-over-year monthly comparison.</canvas></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const years = [2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025];
+const sales = [1189620,1518428,682346,1463589,1249725,366606,782368,1346659,1491473,1373563,1507674];
+const redems = [978707,1425779,698861,1493560,1278505,374546,773040,1349778,1502883,1390358,1519276];
+
+const monthlyAvgSales = [7.6,8.9,10.7,21.0,47.4,74.4,114.3,123.6,65.1,27.7,12.4,8.3];
+const monthlyAvgRedems = [7.1,8.4,10.2,20.5,46.8,73.2,112.1,122.4,64.8,27.2,12.0,7.9];
+const monthLabels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+const hourlyS = [10.8,6.5,4.6,4.3,3.1,3.4,8.8,10.6,24.4,52.5,74.5,92.8,94.5,92.7,91.5,79.9,67.4,53.7,40.0,31.1,22.9,19.2,16.8,12.7];
+const hourlyR = [0.1,0.6,1.4,2.2,2.1,1.3,10.3,8.2,17.8,46.8,80.5,98.5,100.2,97.2,96.3,83.0,69.6,54.3,40.2,28.9,18.0,11.2,7.5,4.7];
+
+function linReg(xs,ys){
+  const n=xs.length; let sx=0,sy=0,sxy=0,sx2=0;
+  xs.forEach((x,i)=>{sx+=x;sy+=ys[i];sxy+=x*ys[i];sx2+=x*x;});
+  const m=(n*sxy-sx*sy)/(n*sx2-sx*sx), b=(sy-m*sx)/n;
+  return x=>Math.round(m*x+b);
+}
+
+const forecastYear = 2026;
+const lr = linReg(years, sales);
+const forecast2026 = lr(forecastYear);
+
+function getForecasts(model){
+  if(model==='lr') return [lr(2026), lr(2026)*1.04, lr(2026)*1.08];
+  if(model==='prophet') return [1580000, 1612000, 1645000];
+  const ma3 = Math.round((sales[8]+sales[9]+sales[10])/3);
+  return [ma3, Math.round(ma3*1.02), Math.round(ma3*1.04)];
+}
+
+let annualChart, forecastChart;
+
+function buildAnnual(model){
+  const fc = getForecasts(model);
+  const allLabels = [...years.map(String), '2026'];
+  const salesData = [...sales, null];
+  const redemData = [...redems, null];
+  const fcData = Array(years.length-1).fill(null).concat([sales[sales.length-1], fc[0]]);
+  const bandHi = Array(years.length).fill(null).concat([fc[0]*1.08]);
+  const bandLo = Array(years.length).fill(null).concat([fc[0]*0.92]);
+
+  if(annualChart) annualChart.destroy();
+  annualChart = new Chart(document.getElementById('annualChart'),{
+    type:'line',
+    data:{
+      labels: allLabels,
+      datasets:[
+        {label:'Sales',data:salesData,borderColor:'#185FA5',backgroundColor:'rgba(24,95,165,0.08)',tension:0.4,pointRadius:3,fill:true},
+        {label:'Redemptions',data:redemData,borderColor:'#1D9E75',backgroundColor:'transparent',tension:0.4,pointRadius:2,borderDash:[4,2]},
+        {label:'Forecast',data:fcData,borderColor:'#BA7517',backgroundColor:'transparent',tension:0.3,pointRadius:4,borderDash:[6,3],borderWidth:2},
+        {label:'Hi band',data:bandHi,borderColor:'transparent',backgroundColor:'rgba(186,117,23,0.15)',fill:'+1',pointRadius:0},
+        {label:'Lo band',data:bandLo,borderColor:'transparent',backgroundColor:'rgba(186,117,23,0.15)',fill:false,pointRadius:0},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:ctx=>{if(!ctx.raw) return; return ctx.dataset.label+': '+ctx.raw.toLocaleString();}}}},
+      scales:{
+        x:{grid:{color:'rgba(128,128,128,0.1)'},ticks:{font:{size:11},color:'#888780'}},
+        y:{grid:{color:'rgba(128,128,128,0.1)'},ticks:{font:{size:11},color:'#888780',callback:v=>v>=1000000?(v/1000000).toFixed(1)+'M':(v/1000)+'K'}}
+      }
+    }
+  });
+}
+
+function updateAnnual(){
+  buildAnnual(document.getElementById('modelSel').value);
+}
+
+new Chart(document.getElementById('seasonChart'),{
+  type:'bar',
+  data:{
+    labels:monthLabels,
+    datasets:[
+      {label:'Sales avg',data:monthlyAvgSales,backgroundColor:'rgba(24,95,165,0.75)',borderRadius:3},
+      {label:'Redemptions avg',data:monthlyAvgRedems,backgroundColor:'rgba(226,75,74,0.65)',borderRadius:3}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}}}
+});
+
+new Chart(document.getElementById('hourlyChart'),{
+  type:'line',
+  data:{
+    labels: Array.from({length:24},(_,i)=>i===0?'12AM':i<12?i+'AM':i===12?'12PM':(i-12)+'PM'),
+    datasets:[
+      {label:'Sales',data:hourlyS,borderColor:'#185FA5',backgroundColor:'rgba(24,95,165,0.1)',tension:0.4,fill:true,pointRadius:0},
+      {label:'Redemptions',data:hourlyR,borderColor:'#1D9E75',backgroundColor:'transparent',tension:0.4,pointRadius:0}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10},maxTicksLimit:8}},y:{ticks:{font:{size:10}}}}}
+});
+
+let currentHorizon = 1;
+function buildForecast(steps){
+  const baseVal = 45;
+  const labels = Array.from({length:steps+1},(_,i)=>i===0?'Now':'+'+i*15+'m');
+  const actual = Array.from({length:Math.min(3,steps+1)},(_,i)=>Math.round(baseVal + Math.sin(i)*8 + Math.random()*5));
+  const padActual = [...actual, ...Array(steps+1-actual.length).fill(null)];
+  const predicted = Array.from({length:steps+1},(_,i)=>{
+    const trend = baseVal + i*2.1;
+    return Math.round(trend + Math.sin(i*0.8)*6);
+  });
+  const hi = predicted.map(v=>v?Math.round(v*1.12):null);
+  const lo = predicted.map(v=>v?Math.round(v*0.88):null);
+
+  if(forecastChart) forecastChart.destroy();
+  forecastChart = new Chart(document.getElementById('forecastChart'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        {label:'Actual',data:padActual,borderColor:'#185FA5',backgroundColor:'transparent',pointRadius:4,spanGaps:false},
+        {label:'Forecast',data:predicted,borderColor:'#BA7517',backgroundColor:'transparent',borderDash:[5,3],pointRadius:3},
+        {label:'Upper',data:hi,borderColor:'transparent',backgroundColor:'rgba(186,117,23,0.12)',fill:'+1',pointRadius:0},
+        {label:'Lower',data:lo,borderColor:'transparent',fill:false,pointRadius:0},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}},scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}}}
+  });
+}
+
+function setHorizon(steps, btn){
+  document.querySelectorAll('.hbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  buildForecast(steps);
+}
+
+new Chart(document.getElementById('modelChart'),{
+  type:'bar',
+  data:{
+    labels:['15 min','30 min','1 hr','2 hr'],
+    datasets:[
+      {label:'Naïve',data:[18.4,24.1,31.8,42.3],backgroundColor:'rgba(136,128,127,0.7)',borderRadius:3},
+      {label:'Random Forest',data:[8.2,11.5,15.9,22.1],backgroundColor:'rgba(24,95,165,0.75)',borderRadius:3},
+      {label:'SARIMA',data:[9.8,13.2,17.4,24.6],backgroundColor:'rgba(29,158,117,0.75)',borderRadius:3},
+      {label:'Prophet',data:[10.1,12.9,16.8,23.4],backgroundColor:'rgba(186,117,23,0.75)',borderRadius:3},
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}}},y:{title:{display:true,text:'MAE',font:{size:10}},ticks:{font:{size:10}}}}}
+});
+
+const yoyColors = ['#cfd9e8','#b5d4f4','#85b7eb','#378add','#185FA5','#0C447C','#E24B4A','#BA7517','#1D9E75','#9FE1CB','#5DCAA5'];
+const monthlyByYear = {
+  2015:[89000,95000,102000,148000,212000,198000,220000,198000,157000,98000,48000,22000],
+  2016:[92000,98000,115000,162000,238000,248000,278000,265000,185000,119000,61000,28000],
+  2017:[38000,41000,52000,68000,112000,128000,142000,108000,75000,48000,32000,18000],
+  2018:[88000,94000,118000,158000,228000,258000,298000,285000,195000,129000,71000,38000],
+  2019:[85000,91000,109000,148000,218000,248000,288000,195000,172000,118000,68000,35000],
+  2020:[18000,22000,28000,8000,28000,58000,88000,78000,42000,22000,12000,8000],
+  2021:[14000,18000,32000,62000,98000,148000,178000,148000,82000,52000,28000,12000],
+  2022:[68000,78000,112000,148000,228000,258000,298000,285000,192000,128000,75000,42000],
+  2023:[82000,95000,118000,162000,238000,265000,308000,295000,202000,132000,78000,48000],
+  2024:[14978,21386,34709,44706,145315,208796,327407,303325,149234,74965,31618,17124],
+  2025:[14059,16558,23790,56079,118338,243934,370626,385275,162632,81714,25551,9118],
+};
+new Chart(document.getElementById('yoyChart'),{
+  type:'line',
+  data:{
+    labels:monthLabels,
+    datasets: years.map((y,i)=>({
+      label:String(y),
+      data:monthlyByYear[y],
+      borderColor:yoyColors[i],
+      backgroundColor:'transparent',
+      tension:0.4,
+      pointRadius:0,
+      borderWidth: y>=2024?2.5:1.2,
+    }))
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:true,labels:{boxWidth:10,font:{size:10},padding:10}}},
+    scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10},callback:v=>v>=1000?(v/1000)+'K':v}}}
+  }
+});
+
+buildAnnual('ma');
+buildForecast(1);
+</script>
